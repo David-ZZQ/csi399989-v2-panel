@@ -297,7 +297,7 @@
     rd.innerHTML =
       `\uD83D\uDCC5 <b>${esc(D[idx])}</b> ｜ PB中位: <b style="color:#1d4ed8">${fmt(pb, 2)}x</b> ` +
       `｜ 保护性ERP: <b>${fmtSign(erp, 2)}%</b> ｜ 亏损股占比: <b style="color:#dc2626">${fmt(loss, 1)}%</b> ` +
-      `｜ 60日线广度P03: <b style="color:#059669">${fmt(p03, 1)}%</b> ｜ 总仓上限: <b>${capTxt}</b>`;
+      `｜ 60日线广度P03: <b style="color:#059669">${fmt(p03, 1)}%</b> ｜ 建议总仓上限: <b style="color:#7c3aed">${capTxt}</b>`;
   }
 
   function drawHistoryDualChart(hs, sharedDates) {
@@ -321,6 +321,8 @@
     const pbArr = hs.pb_median || [];
     const lossArr = hs.loss_ratio || hs.loss_ratio_pct || [];
     const p03Arr = hs.p03_breadth || hs.p03_breadth_pct || [];
+    const capArr = hs.equity_cap_pct || [];
+    const hasCapSeries = capArr.some(v => v != null && isFinite(v));
 
     let pbMin = Infinity, pbMax = -Infinity;
     for (let i = 0; i < N; i++) {
@@ -357,6 +359,27 @@
       }
       ctx.stroke(); ctx.restore();
     }
+    if (hasCapSeries) {
+      ctx.save();
+      ctx.beginPath();
+      let cFirst = null, cLast = null;
+      for (let i = 0; i < N; i++) {
+        const v = capArr[i];
+        if (v == null || !isFinite(v)) continue;
+        const x = xOf(i), y = yPct(v);
+        if (cFirst === null) { cFirst = x; ctx.moveTo(x, padT + ph); ctx.lineTo(x, y); }
+        else { ctx.lineTo(x, y); }
+        cLast = x;
+      }
+      if (cFirst !== null && cLast !== null) {
+        ctx.lineTo(cLast, padT + ph);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(124,58,237,0.085)";
+        ctx.fill();
+      }
+      ctx.restore();
+      drawLine(capArr, yPct, "rgba(124,58,237,0.88)", 1.55, null);
+    }
     drawLine(p03Arr, yPct, "rgba(16,185,129,0.75)", 1.35, null);
     drawLine(lossArr, yPct, "#dc2626", 1.5, [4, 3]);
     drawLine(pbArr, yPb, "#1d4ed8", 2.0, null);
@@ -376,6 +399,9 @@
       }
       if (lossArr[histHoverIdx] != null) {
         ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(hx, yPct(lossArr[histHoverIdx]), 3, 0, Math.PI * 2); ctx.fill();
+      }
+      if (hasCapSeries && capArr[histHoverIdx] != null) {
+        ctx.fillStyle = "#7c3aed"; ctx.beginPath(); ctx.arc(hx, yPct(capArr[histHoverIdx]), 3.3, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -446,7 +472,8 @@
     }
 
     const isV1 = m.engine_stage !== "V2_R50_LIVE" || cmd.equity_cap_pct == null;
-    const stageBadgeTxt = isV1 ? "V1 观测版 (不硬编仓位)" : "V2 R50-DD20 实战版";
+    const stageBadgeTxt = isV1 ? "V1 观测版 (不硬编仓位)" : (m.version_label || "R50-DD20 V2.0 实战版");
+    const stageBadgeCls = isV1 ? "v1" : "ok";
     const igCls = ig.status === "OK" ? "ok" : (ig.status === "PARTIAL_REF" ? "warn" : "danger");
     const igTxt = ig.status === "OK" ? "数据全齐 OK" : (ig.status === "PARTIAL_REF" ? "399317双源暂代" : "数据降级告警");
 
@@ -454,11 +481,12 @@
       ? `<div class="tb-warn-bar ${ig.status === "DEGRADED" ? "danger" : ""}">\u26A0\uFE0F <b>数据完整性提示：</b>${ig.warnings.map(esc).join(" ｜ ")}</div>`
       : "";
 
+    const coolTxt = cmd.cooldown_days != null ? ` / 冷却${esc(cmd.cooldown_days)}D` : "";
     const capBoxHtml = isV1
       ? `<div class="tb-cap-val" style="color:#e9d5ff;">待 R50-DD20 回测定稿启用</div>
          <div class="tb-cap-foot">V1 观测期严格诚实边界：<code>equity_cap_pct = null</code>，仅输出全市场状态灯与常识锚体检，不硬编未经样本外回测的仓位上限。</div>`
       : `<div class="tb-cap-val" style="color:#4ade80;">建议权益总仓位上限：${esc(cmd.equity_cap_pct)}%</div>
-         <div class="tb-cap-foot">CPPI 护栏：${esc(cmd.cppi_floor_status)} ｜ 调仓死区：&plusmn;${fmt(cmd.rebalance_deadband_pct, 1)}% ｜ 左侧限仓锁：${cmd.left_cap_active ? "已激活" : "未触发"}</div>`;
+         <div class="tb-cap-foot">回撤护栏：${esc(cmd.cppi_floor_status)} ｜ 调仓死区：&plusmn;${fmt(cmd.rebalance_deadband_pct, 1)}%${coolTxt} ｜ 左侧限仓锁：${cmd.left_cap_active ? "已激活" : "未触发"}<br>${esc(cmd.defensive_buffer_hint || "")}</div>`;
 
     const seriesKeys = Object.keys(tc.series || {});
     const benchBtnsHtml = seriesKeys.map(k => {
@@ -522,7 +550,7 @@
           <div>
             <div class="tb-title">
               \uD83C\uDF10 全市场顶底温度计指挥舱
-              <span class="tb-badge v1">${esc(stageBadgeTxt)}</span>
+              <span class="tb-badge ${stageBadgeCls}">${esc(stageBadgeTxt)}</span>
               <span class="tb-badge ${igCls}">${esc(igTxt)}</span>
             </div>
             <div class="tb-sub">
@@ -537,7 +565,7 @@
             <div class="tb-cap-foot">${esc(cmd.action_summary || "")}</div>
           </div>
           <div class="tb-cap-box">
-            <div class="tb-cap-lbl">上游总仓位上限槽位 (R50-DD20 接驳口)</div>
+            <div class="tb-cap-lbl">${isV1 ? "上游总仓位上限槽位 (R50-DD20 接驳口)" : "上游总仓位上限指挥令 (R50-DD20 V2.0 实战版)"}</div>
             ${capBoxHtml}
           </div>
         </div>
@@ -571,8 +599,8 @@
       <!-- Card 3: Four-Dimension Observation Radar -->
       <div class="tb-card">
         <div class="tb-card-h">
-          <span>\uD83C\uDFAF 四维观察雷达（V1 零未来函数透明观测分）</span>
-          <span class="tb-pill purple">估值 · 趋势 · 广度 · 杠杆波动</span>
+          <span>\uD83C\uDFAF 四维正交打分雷达（${isV1 ? "V1 零未来函数透明观测分" : "V2 严格价值锚 · 零未来函数"}）</span>
+          <span class="tb-pill purple">${fd.composite_score != null ? `四维综合 ${fmt(fd.composite_score, 1)} 分 ｜ ` : ""}估值 · 趋势 · 广度 · 杠杆波动</span>
         </div>
         <div class="tb-radar-grid">${dimsHtml}</div>
       </div>
@@ -620,6 +648,7 @@
           <span><i style="background:#1d4ed8"></i>全市场 PB 中位(左轴)</span>
           <span><i style="background:#dc2626"></i>亏损股占比 VD_LOSS%(右轴虚线)</span>
           <span><i style="background:#10b981"></i>站上60日线广度 P03%(右轴)</span>
+          ${!isV1 ? '<span><i style="background:#7c3aed"></i>建议总仓上限%(右轴紫带)</span>' : ""}
         </div>
         <div class="tb-readout" id="tb_hist_rd">滑动查看任意历史交易日估值与广度...</div>
         <div class="tb-cv-wrap sm"><canvas id="tb_hist_cv"></canvas></div>
@@ -645,7 +674,7 @@
       <!-- Card 6: Audit Transparency & Downstream Synergy Footer -->
       <div class="tb-foot">
         <div><b>\uD83D\uDD0D 审计透明回执：</b>当日有效样本 <b>${esc(ig.valid_stock_count)}</b> 家 ｜ 国证399317口径：<b>${esc(ig.cni_399317_source)}</b> ｜ 沪深两融最新闭合日：<b>${esc(ig.margin_date || "-")}</b> (T-1闭合=${String(Boolean(ig.margin_t1_reconciled))}) ｜ P03(60日广度)=<b>${fmt(bs.p03_ma60_breadth_pct, 1)}%</b> / P04(252D净广度)=<b>${fmtSign(p04Val, 1)}%</b> ｜ P05顶部背离=<b>${esc(bs.p05_top_divergence || "未触发")}</b> ｜ ${esc(bs.m03_note || "")}</div>
-        <div style="margin-top:4px;"><b>\uD83E\uDD1D 上下游协同架构：</b>本板块作为<b>上游总控</b>（V2 启用后输出全市场权益总仓位上限），下方 4 大细分板块（🏥中证医疗 / 🍷消费红利 / 🚀创业板 / 💎可转债轮动）作为<b>下游承接</b>负责选标的与轮动执行。${esc(cmd.defensive_buffer_hint || "")}</div>
+        <div style="margin-top:4px;"><b>\uD83E\uDD1D 上下游协同架构：</b>本板块作为<b>上游总控</b>（${isV1 ? "V2 启用后输出全市场权益总仓位上限" : `当前建议全市场权益总仓位上限 <b>${esc(cmd.equity_cap_pct)}%</b>`}），下方 4 大细分板块（🏥中证医疗 / 🍷消费红利 / 🚀创业板 / 💎可转债轮动）作为<b>下游承接</b>负责选标的与轮动执行。${esc(cmd.defensive_buffer_hint || "")}</div>
       </div>
     `;
 
