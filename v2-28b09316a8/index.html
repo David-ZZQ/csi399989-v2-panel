@@ -271,7 +271,7 @@
       </div>
     </div>
     <div class="dual-nav-right">
-      <div class="sync-stamp">五核 V2.1 自动同步 ｜ 2026-12-23 16:43</div>
+      <div class="sync-stamp">五核 V2.1 自动同步 ｜ 2026-12-23 16:52</div>
       <button type="button" class="btn-refresh-top" id="btn_dual_refresh" title="强制刷新最新数据">🔄<span class="t-full"> 刷新</span></button>
     </div>
   </div>
@@ -2404,8 +2404,8 @@ lookupByDateStr(ALL_DATA[ALL_DATA.length-1].d);
 (function(){
   window.loadR50TopBottomDataAndRender = function() {
     const tryRender = () => {
-      if (window.R50_TOPBOTTOM_PANEL_DATA && window.renderR50TopBottom) {
-        window.renderR50TopBottom();
+      if (window.TB_PANEL_DATA && window.renderTbPanel) {
+        window.renderTbPanel();
         return true;
       }
       return false;
@@ -2437,10 +2437,10 @@ lookupByDateStr(ALL_DATA[ALL_DATA.length-1].d);
       sc.onerror = function() { onFail(src); };
       document.head.appendChild(sc);
     };
-    if (window.R50_TOPBOTTOM_PANEL_DATA) window.__r50_data_ok = true;
-    else loadScript('r50_topbottom_panel_data.js', '__r50_data_ok');
-    if (window.renderR50TopBottom) window.__r50_rend_ok = true;
-    else loadScript('r50_topbottom_renderer.js', '__r50_rend_ok');
+    if (window.TB_PANEL_DATA) window.__r50_data_ok = true;
+    else loadScript('tb_panel_data.js', '__r50_data_ok');
+    if (window.renderTbPanel) window.__r50_rend_ok = true;
+    else loadScript('tb_panel_renderer.js', '__r50_rend_ok');
   };
 })();
 </script>
