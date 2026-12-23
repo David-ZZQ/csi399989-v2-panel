@@ -1681,27 +1681,28 @@ lookupByDateStr(ALL_DATA[ALL_DATA.length-1].d);
     return (n > 0 ? '+' : '') + n.toFixed(d);
   }
 
-  function getCbModeARhythm(quadCode, st) {
+  function getCbModeARhythm(quadCode, st, suffixNote) {
     const isRight = (st === 1 || st === 2);
     const pfx = "\uD83E\uDDED 冻结规则定调仓 \u00B7 趋势罗盘看环境节奏：";
+    const sfx = suffixNote ? String(suffixNote) : "";
     if (quadCode === 'Q1') {
-      return isRight
+      return (isRight
         ? pfx + "Q1 主动债价偏热 + 右侧多头惯性，严守 5/35/60 冻结规则与 131 上限，警惕高价券回撤、不主观追高"
-        : pfx + "Q1 主动债价偏热 + 趋势转弱破位，严守 131 止盈纪律与联合警报风控，防范高位杀估值";
+        : pfx + "Q1 主动债价偏热 + 趋势转弱破位，严守 131 止盈纪律与联合警报风控，防范高位杀估值") + sfx;
     }
     if (quadCode === 'Q2') {
-      return isRight
+      return (isRight
         ? pfx + "Q2 被动平价缩水 + 右侧企稳修复，债底支撑与右侧共振，按冻结轮动纪律安心持股"
-        : pfx + "Q2 被动平价缩水 + 左侧寻底，正股偏弱但债底托底，坚持冻结十日轮动纪律、忌情绪化离场";
+        : pfx + "Q2 被动平价缩水 + 左侧寻底，正股偏弱但债底托底，坚持冻结十日轮动纪律、忌情绪化离场") + sfx;
     }
     if (quadCode === 'Q3') {
-      return isRight
+      return (isRight
         ? pfx + "Q3 高溢价过渡区 + 右侧偏强，维持冻结轮动节奏并密切关注 131 边界敏感券"
-        : pfx + "Q3 高溢价过渡区 + 趋势偏弱，严格执行冻结规则与薄盘口限价拆单";
+        : pfx + "Q3 高溢价过渡区 + 趋势偏弱，严格执行冻结规则与薄盘口限价拆单") + sfx;
     }
-    return isRight
+    return (isRight
       ? pfx + "Q4 常态估值 + 右侧顺势运行，环境友好，按冻结 5/35/60 规则正常轮动持有"
-      : pfx + "Q4 常态估值 + 左侧震荡寻底，严格按冻结规则换仓控回撤，耐心等待趋势回暖";
+      : pfx + "Q4 常态估值 + 左侧震荡寻底，严格按冻结规则换仓控回撤，耐心等待趋势回暖") + sfx;
   }
 
   function updateCbTrendReadout(tc, idx) {
@@ -1948,7 +1949,7 @@ lookupByDateStr(ALL_DATA[ALL_DATA.length-1].d);
             <span class="tc-tag ${ewInfo.cls}">可转债等权(CB_EW_ALL)：${ewInfo.txt}</span>
             <span class="tc-tag ${stInfo.cls}">5/35/60净值：${stInfo.short}</span>
           </div>
-          <div class="tc-rhythm">${getCbModeARhythm(s3.quadrant ? s3.quadrant.code : 'Q4', ewLat.st)}</div>
+          <div class="tc-rhythm">${getCbModeARhythm(s3.quadrant ? s3.quadrant.code : 'Q4', ewLat.st, s3.alert_state && s3.alert_state.rhythm_suffix_cn)}</div>
         </div>
         <div class="tc-metrics">
           <div class="tc-m">
@@ -2005,6 +2006,9 @@ lookupByDateStr(ALL_DATA[ALL_DATA.length-1].d);
       : `V2 PIT ${pit.consecutive_qualified_days || 0}/${pit.qualification_required || 5} (ready=False)`;
 
     const quadCls = (s3.quadrant && s3.quadrant.code === 'Q1') ? 'warn' : 'ok';
+    const posBadgeHtml = (s3.alert_state && s3.alert_state.pos_badge_text)
+      ? `<span class="cb-badge ${esc(s3.alert_state.pos_badge_cls || 'warn')}">${esc(s3.alert_state.pos_badge_text)}</span>`
+      : '';
 
     // Focus cards HTML
     const c1 = s2.cat1_trades_and_next_intents;
@@ -2092,18 +2096,22 @@ lookupByDateStr(ALL_DATA[ALL_DATA.length-1].d);
       <td>${fmt(r.shft_mdd_pct, 2)}%</td>
     </tr>`).join('');
 
+    const pushTimeStr = String(m.exported_at_beijing || '').replace('T', ' ').slice(0, 19);
+    const pushTag = (m.export_trigger === 'v2_pit' || m.pit_refresh_only) ? ' (PIT更新)' : '';
+
     root.innerHTML = `
       <div class="cb-cmd">
         <div class="cb-cmd-top">
           <div>
             <div class="cb-title">
               💎 可转债轮动 5/35/60 V3 指挥舱
-              <span class="cb-badge">D${m.D} ｜ ${esc(m.date)}</span>
+              <span class="cb-badge" title="账本收盘日（主轨正式封存交易日）">账本收盘日 D${m.D} ｜ ${esc(m.date)}</span>
               <span class="cb-badge ${quadCls}">${esc(s3.quadrant.label)}</span>
+              ${posBadgeHtml}
               <span class="cb-badge ${pitBadgeCls}">${esc(pitText)}</span>
             </div>
             <div class="cb-sub">
-              资格域：<b>${esc(m.eligibility_mode)}</b> ｜ 联合警报：<b>${esc(s3.alert_state.summary_cn)}</b> ｜ 冻结核心验签：<code>${esc(m.core_v3_sha_short)}</code> ｜ 更新：${esc(m.exported_at_beijing)}
+              资格域：<b>${esc(m.eligibility_mode)}</b> ｜ 联合警报：<b>${esc(s3.alert_state.summary_cn)}</b> ｜ 冻结核心验签：<code>${esc(m.core_v3_sha_short)}</code> ｜ 面板推送：${esc(pushTimeStr)}${esc(pushTag)}
             </div>
           </div>
         </div>
