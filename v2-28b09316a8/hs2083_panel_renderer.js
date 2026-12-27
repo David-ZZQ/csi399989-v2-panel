@@ -23,6 +23,7 @@
   #sec_hstech .hs-cmd-val { font-size:16px; font-weight:800; color:#ffffff; line-height:1.45; }
   #sec_hstech .hs-cmd-foot { font-size:12px; color:#cbd5e1; margin-top:5px; line-height:1.5; }
   #sec_hstech .hs-alert-bar { margin-top:10px; background:rgba(239,68,68,0.24); border:1px solid rgba(248,113,113,0.68); color:#fee2e2; border-radius:9px; padding:8px 12px; font-size:12px; line-height:1.5; }
+  #sec_hstech .hs-stale-bar { background:linear-gradient(90deg,#991b1b 0%,#dc2626 100%); color:#ffffff; border:1px solid #fca5a5; border-radius:11px; padding:10px 14px; margin-bottom:12px; font-size:12.5px; font-weight:700; line-height:1.5; box-shadow:0 4px 14px rgba(220,38,38,0.25); }
 
   #sec_hstech .hs-kpi-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
   #sec_hstech .hs-kpi { background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:11px 12px; box-shadow:0 2px 8px rgba(15,23,42,0.04); display:flex; flex-direction:column; justify-content:space-between; }
@@ -191,7 +192,7 @@
     const chgCls = (chgVal != null && chgVal >= 0) ? "#dc2626" : "#16a34a";
     const tVal = H.temp[idx];
     const tCol = tempColor(tVal);
-    const srcTxt = H.wsrc[idx] === "p" ? "513180 PCF" : "市值8%补齐";
+    const srcTxt = H.wsrc[idx] === "p" ? "513180 PCF" : (H.wsrc[idx] === "f" ? "PCF沿用重算" : "市值8%补齐");
 
     const mainRd = document.getElementById("hs_main_rd");
     if (mainRd) {
@@ -719,6 +720,22 @@
       ? `<div class="hs-alert-bar">\uD83D\uDEA8 <b>数据熔断告警：</b>${m.circuit_alerts.map(esc).join(" \uFF5C ")}</div>`
       : "";
 
+    // 前端自动校验数据新鲜度：若最新交易日距浏览器当前日期超过 5 个自然日，弹出红色数据未更新警示条
+    let staleBannerHtml = "";
+    if (m.data_date && /^\d{4}-\d{2}-\d{2}$/.test(String(m.data_date))) {
+      const p = String(m.data_date).split("-").map(x => parseInt(x, 10));
+      const dataUtc = Date.UTC(p[0], p[1] - 1, p[2]);
+      const nowD = new Date();
+      const todayUtc = Date.UTC(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
+      const diffDays = Math.floor((todayUtc - dataUtc) / 86400000);
+      if (diffDays > 5) {
+        staleBannerHtml = `<div class="hs-stale-bar" id="hs_stale_warn">\uD83D\uDEA8 数据未更新警示：最新交易日为 ${esc(m.data_date)}，距今已超过 ${diffDays} 个自然日（&gt;5天），请检查云端同步任务状态或确认是否处于港股连续长假！</div>`;
+      }
+    }
+    const pcfFfillBadge = m.weight_source === "pcf_ffill"
+      ? `<span class="hs-badge warn">PCF沿用 ${esc(m.pcf_snap_date || "")}</span>`
+      : "";
+
     const lossW = Number(mt.loss_weight_pct || 0);
     const lossCardCls = lossW >= 15 ? "loss-card high" : "loss-card";
 
@@ -779,6 +796,7 @@
     }).join("");
 
     root.innerHTML = `
+      ${staleBannerHtml}
       <!-- 1. 顶部决策指令卡 -->
       <div class="hs-cmd">
         <div class="hs-cmd-top">
@@ -788,6 +806,7 @@
               <span class="hs-badge ${tierBadgeCls(cmd.tier_num)}">${esc(cmd.tier_label || "-")}</span>
               <span class="hs-badge">${esc(m.constituent_cnt || 50)}只成分股</span>
               <span class="hs-badge ${cbPass ? "ok" : "danger"}">${cbPass ? "熔断校验 PASS" : "熔断告警"}</span>
+              ${pcfFfillBadge}
             </div>
             <div class="hs-sub">
               最新数据日：<b>${esc(m.data_date || "-")}</b> \uFF5C 推送时间：<b>${esc(m.pushed_at_bjt || "-")}</b> BJT \uFF5C 全历史：<b>${esc(m.total_trading_days || "-")}</b> 港股交易日 \uFF5C 财报覆盖：PE ${fmt(m.valid_w_pe_pct, 1)}% / PS ${fmt(m.valid_w_ps_pct, 1)}% / PB ${fmt(m.valid_w_pb_pct, 1)}%<br>
