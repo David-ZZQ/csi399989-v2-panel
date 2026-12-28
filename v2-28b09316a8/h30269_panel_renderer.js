@@ -529,12 +529,12 @@
       <div class="dl-card dl-radar ${radarCls}">
         <div class="dl-card-hdr">
           <div class="dl-card-title"><span>🚨 红利排雷雷达（两级防呆监控）</span>${radarBadge}</div>
-          <span style="font-size:11.5px;color:#64748b;">黄灯：伪高息≥18% 或 FCF&lt;0.85 ｜ 红灯：伪高息≥25% 或 (FCF&lt;0.80 且 ROE降≥1.5pp)</span>
+          <span style="font-size:11.5px;color:#64748b;">黄灯：伪高息≥18% 或 FCF&lt;0.65 ｜ 红灯：伪高息≥25% 或 (FCF&lt;0.55 且 ROE降≥1.5pp)</span>
         </div>
         <div class="dl-radar-grid">
           <div class="dl-rm"><div class="k">银行股权重</div><div class="v">${fmt(L.bank_weight, 2, "%")}</div><div class="s">优先股/永续债已逐股剔除</div></div>
           <div class="dl-rm"><div class="k">加权扣非派息率</div><div class="v">${fmt(L.payout_dedt, 2, "%")}</div><div class="s">DY × 扣非PE 整体派息压力</div></div>
-          <div class="dl-rm"><div class="k">非金融 FCF 覆盖率</div><div class="v">${fmt(L.nonfin_fcf_cov, 2, "x")}</div><div class="s">安全线 ≥ 0.85x（剔除金融）</div></div>
+          <div class="dl-rm"><div class="k">非金融 FCF 覆盖率</div><div class="v">${fmt(L.nonfin_fcf_cov, 2, "x")}</div><div class="s">安全线 ≥ 0.65x（剔除金融）</div></div>
           <div class="dl-rm"><div class="k">120日隐含 ROE 变化</div><div class="v">${fmtS(L.roe_chg_120d, 2, "pp")}</div><div class="s">当前 ROE ${fmt(L.roe_dedt, 2, "%")}（5Y中位 ${fmt(L.roe_5y_med, 2, "%")}）</div></div>
         </div>
         ${psTableHtml}
