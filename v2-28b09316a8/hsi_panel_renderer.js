@@ -990,7 +990,7 @@
               <th class="l" data-hsik="n">名称</th>
               <th data-hsik="w">权重%</th>
               <th data-hsik="px">现价(HKD)</th>
-              <th data-hsik="mc">总市值(亿)</th>
+              <th data-hsik="mc" title="按港股收盘价 × 全公司总股本折算的 H 股隐含总市值（HKD）">H股隐含总市值(亿)</th>
               <th data-hsik="np">TTM归母(亿)</th>
               <th data-hsik="eq">精校净资产(亿)</th>
               <th data-hsik="pe">PE_TTM</th>
@@ -1005,7 +1005,7 @@
       </div>
 
       <div class="hsi-foot">
-        <b>\uD83D\uDD0D 审计口径透明回执：</b>恒生指数估值数仓采用纯港币 HKD 同币种闭环（零二次汇率误差），历史权重取 159920.XSHE 实物 PCF、最新 T-0 衔接 513600.XSHG，已剔除 02909/02963/00823 并无缝衔接 2014 年腾讯拆股临时代码 02988&rarr;00700。精校 PB 扣除银行/金融股永续债与优先股（other_equity_instruments），真实还原普通股净资产；综合温度由近 5 年主锚四维加权（PE 40% + 精校PB 25% + DY反向 20% + 美债/中债双ERP反向 15%）并辅以 10 年辅锚对照与双保险锁（底锁 <code>BOTTOM_VALUE_ANCHOR</code>：PB&le;1.0且DY&ge;4.2% 或 PE&le;8.8x 时锁顶 &le;20&deg;；顶锁 <code>TOP_ANTI_EARLY_SELL</code>：原温度&gt;80&deg;但PE&lt;12x且美债ERP未破5Y均值-1&sigma;时锁顶 &le;78&deg;）。
+        <b>\uD83D\uDD0D 审计口径透明回执：</b>恒生指数估值数仓采用纯港币 HKD 同币种闭环（零二次汇率误差），每日成分优先取米筐 159920.XSHE 实物 PCF 保持全历史口径一致、缺失日补充上交所 513600.XSHG（严格校验 XML 真实交易日标签），已剔除 02909/02963/00823 并无缝衔接 2014 年腾讯拆股临时代码 02988&rarr;00700。精校 PB 扣除银行/金融股永续债与优先股（other_equity_instruments，季报未单列时最多向前回溯 4 个财报季/15个月继承），股息率采用滚动 380 天窗口并按财报归属槽位（MM-DD）去重防跨年除净日微漂双计/漏计；综合温度由近 5 年主锚四维加权（PE 40% + 精校PB 25% + DY反向 20% + 美债/中债双ERP反向 15%）并辅以 10 年辅锚对照与双保险锁（底锁 <code>BOTTOM_VALUE_ANCHOR</code>：0&lt;PB&le;1.0且DY&ge;4.2% 或 0&lt;PE&le;8.8x 时锁顶 &le;20&deg; 归入 1档·极度低估；顶锁 <code>TOP_ANTI_EARLY_SELL</code>：原温度&gt;80&deg;但0&lt;PE&lt;12x且美债ERP未破5Y均值-1&sigma;时锁顶 &le;78&deg;）。
       </div>
     `;
 
