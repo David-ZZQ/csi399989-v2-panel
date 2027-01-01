@@ -289,13 +289,15 @@
     subEl.textContent = `${fmt(L.val_score, 1)}° · ${L.tier_short} · FCF/EV ${fmt(L.fcf_yield_ev, 1, "%")} ${wTag}`;
   }
 
-  function updateReadouts(H, idx) {
+  function updateReadouts(H, idx, M) {
     const rMain = document.getElementById("fc_main_readout");
     const rSub = document.getElementById("fc_sub_readout");
     if (!H || !H.d || !H.d.length) return;
     const k = Math.max(0, Math.min(H.d.length - 1, idx));
     const trkTxt = H.trk[k] === 1 ? "官方实盘轨" : "历史PIT重构轨";
     const warnTxt = H.cw[k] === 1 ? ' ｜ <b style="color:#d97706;">⚠️周期景气高位钝化</b>' : "";
+    const cycTh = (M && M.cyc_weight_th != null) ? M.cyc_weight_th : 52;
+    const devTh = (M && M.fcf_dev_th != null) ? M.fcf_dev_th : 45;
     if (rMain) {
       rMain.innerHTML =
         `<b>${esc(H.d[k])}</b> (${trkTxt}) ｜ 全收益: <b>${fmt(H.tr[k], 2)}</b> ｜ 价格: <b>${fmt(H.px[k], 2)}</b> ｜ ` +
@@ -308,8 +310,8 @@
           `3Y平滑 FCF/EV: <b style="color:#0284c7;">${fmt(H.fev3[k], 2, "%")}</b> ｜ FCF-ERP: <b style="color:#dc2626;">${fmtS(H.erp[k], 2, "%")}</b> ｜ 10Y国债: ${fmt(H.y10[k], 2, "%")}`;
       } else if (subMode === "cyc") {
         rSub.innerHTML =
-          `<b>${esc(H.d[k])}</b> ｜ 前三大周期权重: <b style="color:#d97706;">${fmt(H.cyc[k], 1, "%")}</b> (红线 40%) ｜ ` +
-          `3Y平滑偏离度: <b style="color:#dc2626;">${fmtS(H.dev[k], 1, "%")}</b> (红线 +25%) ｜ 股权FCF率: ${fmt(H.fmv[k], 2, "%")}`;
+          `<b>${esc(H.d[k])}</b> ｜ 广义周期总权重: <b style="color:#d97706;">${fmt(H.cyc[k], 1, "%")}</b> (警戒线 ${fmt(cycTh, 1, "%")}) ｜ ` +
+          `3Y平滑偏离度: <b style="color:#dc2626;">${fmtS(H.dev[k], 1, "%")}</b> (警戒线 +${fmt(devTh, 1, "%")}) ｜ 股权FCF率: ${fmt(H.fmv[k], 2, "%")}`;
       } else {
         rSub.innerHTML =
           `<b>${esc(H.d[k])}</b> ｜ 自算PE: <b style="color:#7c3aed;">${fmt(H.pe[k], 2, "x")}</b> ｜ ` +
@@ -320,9 +322,13 @@
 
   function drawAllCharts(data) {
     const H = data.history;
+    const M = data.meta || {};
+    const L = data.latest || {};
     const i0 = getRangeStart(H);
     const cvMain = document.getElementById("fc_main_cv");
     const cvSub = document.getElementById("fc_sub_cv");
+    const cycTh = M.cyc_weight_th != null ? Number(M.cyc_weight_th) : 52;
+    const devTh = M.fcf_dev_th != null ? Number(M.fcf_dev_th) : 45;
     mainGeom = drawLineCanvas(cvMain, H.d, [
       { data: H.tr, color: "#0f172a", width: 2.0 },
       { data: H.sc, color: "#0f766e", width: 1.8, right: true },
@@ -343,7 +349,7 @@
         { data: H.fev, color: "#0f766e", width: 1.9 },
         { data: H.fev3, color: "#0284c7", width: 1.7, dash: [4, 3] },
         { data: H.erp, color: "#dc2626", width: 1.7 },
-      ], { i0, height: 195, lDec: 1, lSuf: "%", refLines: [{ y: 10.5, color: "#0f766e" }, { y: 8.0, color: "#dc2626" }] });
+      ], { i0, height: 195, lDec: 1, lSuf: "%", refLines: [{ y: Number(L.fcf_ev_hist_med || 9.8), color: "#0f766e" }, { y: Number(L.fcf_erp_hist_med || 7.2), color: "#dc2626" }] });
     } else if (subMode === "cyc") {
       subGeom = drawLineCanvas(cvSub, H.d, [
         { data: H.cyc, color: "#d97706", width: 1.9 },
@@ -351,7 +357,7 @@
       ], {
         i0, height: 195, dualAxis: true, lDec: 0, lSuf: "%", rDec: 0, rSuf: "%",
         shadeMask: H.cw,
-        refLines: [{ y: 40, color: "#d97706" }, { y: 25, right: true, color: "#dc2626" }],
+        refLines: [{ y: cycTh, color: "#d97706" }, { y: devTh, right: true, color: "#dc2626" }],
       });
     } else {
       subGeom = drawLineCanvas(cvSub, H.d, [
@@ -362,7 +368,7 @@
     }
 
     const curIdx = (hoverIdx != null && hoverIdx >= i0 && hoverIdx < H.d.length) ? hoverIdx : (H.d.length - 1);
-    updateReadouts(H, curIdx);
+    updateReadouts(H, curIdx, M);
   }
 
   function renderConstituentRows(data) {
@@ -387,7 +393,7 @@
         <td class="l">${r.rk}</td>
         <td class="l"><b>${esc(r.code)}</b></td>
         <td class="l">${esc(r.name)} ${r.cyc ? '<span class="fc-pill">周期</span>' : ''}</td>
-        <td class="l">${esc(r.ind)}</td>
+        <td class="l">${esc(r.ind)}${r.ind === '交通运输' && r.ind2 ? ' · ' + esc(r.ind2) : ''}</td>
         <td><b>${fmt(r.w_pct, 2, "%")}</b></td>
         <td>${fmt(r.mv_yi, 1)}</td>
         <td>${fmt(r.ev_yi, 1)}</td>
@@ -511,18 +517,18 @@
       <div class="fc-card fc-trap ${warnOn ? 'warn' : ''}">
         <div class="fc-card-hdr">
           <div class="fc-card-title">
-            <span>🛡️ 防周期陷阱雷达（周期景气钝化监控）</span>
+            <span>🛡️ 防周期陷阱雷达（广义周期池 · P75重校准）</span>
             ${warnOn ? '<span class="fc-tag yellow">⚠️周期景气高位钝化（已收紧低估线至 12°/24°）</span>' : '<span class="fc-tag green">🟢 周期结构安全（常规低估线 18°/32°）</span>'}
           </div>
-          <span style="font-size:11.5px;color:#64748b;">触发条件：前三大周期行业权重 &gt; 40% 且 FCF/EV &gt; 1.25 × 3Y平滑FCF/EV</span>
+          <span style="font-size:11.5px;color:#64748b;">触发条件：广义周期总权重 &gt; ${fmt(M.cyc_weight_th, 1, "%")} 且 FCF/EV 相对3Y平滑偏离 &gt; +${fmt(M.fcf_dev_th, 1, "%")}</span>
         </div>
         <div class="fc-grid4">
-          <div class="fc-rm"><div class="k">前三大周期行业权重</div><div class="v" style="color:${L.top3_cyclical_weight > 40 ? '#d97706' : '#0f172a'};">${fmt(L.top3_cyclical_weight, 2, "%")}</div><div class="s">${esc(L.top3_cyclical_detail)}</div></div>
-          <div class="fc-rm"><div class="k">3Y平滑偏离度</div><div class="v" style="color:${L.fcf_smooth_dev_pct > 25 ? '#dc2626' : '#0f172a'};">${fmtS(L.fcf_smooth_dev_pct, 2, "%")}</div><div class="s">警戒线 +25.0%（当前 ${fmt(L.fcf_yield_ev, 2, "%")} vs ${fmt(L.fcf_yield_ev_3y, 2, "%")}）</div></div>
+          <div class="fc-rm"><div class="k">广义周期总权重(含航运港口)</div><div class="v" style="color:${L.top3_cyclical_weight > (M.cyc_weight_th || 52) ? '#d97706' : '#0f172a'};">${fmt(L.top3_cyclical_weight, 2, "%")}</div><div class="s">${esc(L.top3_cyclical_detail)}</div></div>
+          <div class="fc-rm"><div class="k">3Y平滑偏离度</div><div class="v" style="color:${L.fcf_smooth_dev_pct > (M.fcf_dev_th || 45) ? '#dc2626' : '#0f172a'};">${fmtS(L.fcf_smooth_dev_pct, 2, "%")}</div><div class="s">警戒线 +${fmt(M.fcf_dev_th, 1, "%")}（当前 ${fmt(L.fcf_yield_ev, 2, "%")} vs ${fmt(L.fcf_yield_ev_3y, 2, "%")}）</div></div>
           <div class="fc-rm"><div class="k">FCF 股息覆盖倍数</div><div class="v">${fmt(L.fcf_div_cover, 2, "x")}</div><div class="s">股权FCF率 ${fmt(L.fcf_yield_mv, 2, "%")} / 股息率 ${fmt(L.dy_ttm, 2, "%")}</div></div>
           <div class="fc-rm"><div class="k">历史触发频率</div><div class="v">${M.warn_hist_days} 日</div><div class="s">占全历史 ${fmt(M.warn_hist_pct, 1, "%")}（黄底区已标于主图）</div></div>
         </div>
-        <div style="font-size:11.5px;color:#475569;margin-top:4px;">当前前十大中信一级行业分布（黄色为周期行业）：</div>
+        <div style="font-size:11.5px;color:#475569;margin-top:4px;">当前前十大行业分布（黄色为广义周期池：有色/石化/煤炭/化工/钢铁/建材+航运港口，已剥离公路铁路等防御交运）：</div>
         <div class="fc-ind-chips">${indChipsHtml}</div>
       </div>
 
@@ -598,7 +604,7 @@
           </table>
         </div>
         <div class="fc-foot">
-          数据与计算口径：全部估值比率由原始合并三表（report_type=1，严格公告日 PIT 对齐）、日频总市值（万元×10000 转元）与实施分红自行调和合成；2014-01-01~2024-12-10 按中证 932365 编制方案每季调仓日严格 PIT 复刻（剔金融地产/ST、连续5年OCF&gt;0、盈利质量前80%、FCF/EV前100、单股10%上限），2024-12-11 起采用米筐/Tushare 官方权重锚并按后复权涨跌幅逐日动态漂移。
+          数据与计算口径（v2.1）：全部估值比率由原始合并三表（融合 report_type=4 调整合并报表消除并购重述跨口径 TTM 虚增，严格公告日 PIT 对齐）、日频总市值（万元×10000 转元）与纯送转折算每股实施分红（免疫 A+H/CDR 股本漏算，含±25天跨年除权防双计/防漏计保护）自行调和合成；2014-01-01~2024-12-10 按中证 932365 编制方案严格 PIT 复刻（过去一年成交额前80%可投资性筛选、剔金融地产/ST/行业缺失、连续5年OCF&gt;0、盈利质量前80%、FCF/EV前100、单股10%上限），2024-12-11 起采用官方权重锚并按价格指数规则（仅对送转拆股复权、现金分红不复权）逐日动态漂移；防周期陷阱采用广义周期池（含航运港口，剥离防御交运）与历史 P75 重校准阈值。
         </div>
       </div>
     `;
