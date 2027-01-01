@@ -32,9 +32,9 @@
   #sec_hshci .hc-kpi.tint-warn { background:linear-gradient(180deg,#fff7ed 0%,#ffffff 100%); border-color:#fed7aa; }
   #sec_hshci .hc-kpi.tint-warn.high { background:linear-gradient(180deg,#fef2f2 0%,#ffffff 100%); border-color:#fecaca; }
   #sec_hshci .hc-kpi.tint-etf { background:linear-gradient(180deg,#eff6ff 0%,#ffffff 100%); border-color:#bfdbfe; }
-  #sec_hshci .hc-kpi-top { display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:4px; }
-  #sec_hshci .hc-kpi-name { font-size:11.5px; font-weight:700; color:#475569; }
-  #sec_hshci .hc-kpi-wt { font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:999px; background:#f1f5f9; color:#334155; }
+  #sec_hshci .hc-kpi-top { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:4px; }
+  #sec_hshci .hc-kpi-name { font-size:11.5px; font-weight:700; color:#475569; min-width:0; line-height:1.3; }
+  #sec_hshci .hc-kpi-wt { font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:999px; background:#f1f5f9; color:#334155; white-space:nowrap; flex-shrink:0; line-height:1.35; }
   #sec_hshci .hc-kpi-val { font-size:20px; font-weight:800; color:#0f172a; font-variant-numeric:tabular-nums; line-height:1.25; }
   #sec_hshci .hc-kpi-sub { font-size:11px; color:#475569; margin-top:4px; line-height:1.45; }
   #sec_hshci .hc-bar-bg { width:100%; height:6px; border-radius:999px; background:#e2e8f0; overflow:hidden; margin-top:6px; }
@@ -70,6 +70,9 @@
   #sec_hshci .hc-btn.active { background:#0f766e; color:#ffffff; border-color:#0f766e; }
   #sec_hshci .hc-btn.rng.active { background:#0f172a; color:#ffffff; border-color:#0f172a; }
   #sec_hshci .hc-btn.sub.active { background:#1d4ed8; color:#ffffff; border-color:#1d4ed8; }
+  #sec_hshci .hc-seg { display:inline-flex; align-items:center; gap:2px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:999px; padding:2px; }
+  #sec_hshci .hc-btn.temp { border:none; background:transparent; color:#475569; padding:3px 9px; font-size:11px; }
+  #sec_hshci .hc-btn.temp.active { background:#ea580c; color:#ffffff; box-shadow:0 1px 3px rgba(234,88,12,0.30); }
   #sec_hshci .hc-readout { font-size:11.5px; color:#334155; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:7px 10px; margin-bottom:7px; font-variant-numeric:tabular-nums; line-height:1.55; }
   #sec_hshci .hc-legend { display:flex; flex-wrap:wrap; gap:10px; font-size:11.5px; color:#475569; margin-bottom:6px; }
   #sec_hshci .hc-legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:3px; vertical-align:middle; }
@@ -114,6 +117,10 @@
     #sec_hshci { padding:10px 8px 28px; }
     #sec_hshci .hc-title { font-size:16px; }
     #sec_hshci .hc-temp-big { font-size:26px; }
+    #sec_hshci .hc-kpi { padding:9px 10px; }
+    #sec_hshci .hc-kpi-name { font-size:10.8px; }
+    #sec_hshci .hc-kpi-wt { font-size:9.8px; padding:1px 5px; }
+    #sec_hshci .hc-kpi-val { font-size:18px; }
     #sec_hshci .hc-cv-wrap { height:232px; }
     #sec_hshci .hc-cv-wrap.sub { height:196px; }
     #sec_hshci .hc-search { width:100%; min-width:0; }
@@ -169,6 +176,7 @@
   }
 
   let activeDaysLimit = 0;     // 0=全历史, 756=3年, 252=1年
+  let activeTempMode = "full"; // full=全历史标尺, exp=实盘无未来函数(扩展窗口)
   let showMaOnMain = true;
   let activeSubMode = "ps_pb"; // ps_pb | pe_rd | erp_us10y | etf_flow
   let activeTableMode = "top15"; // top15 | all | loss | rd
@@ -178,6 +186,13 @@
   let hoverIdx = null;
   let mainGeom = null;
   let subGeom = null;
+
+  function getTempSeries(H) {
+    if (activeTempMode === "exp" && H && Array.isArray(H.temp_expanding) && H.temp_expanding.length) {
+      return H.temp_expanding;
+    }
+    return (H && H.temp) || [];
+  }
 
   function getRangeStart(H) {
     const N = (H && H.d) ? H.d.length : 0;
@@ -191,16 +206,19 @@
     const stInfo = ST_INFO[H.st[idx]] || ST_INFO[0];
     const chgVal = H.chg[idx];
     const chgCls = (chgVal != null && chgVal >= 0) ? "#dc2626" : "#16a34a";
-    const tVal = H.temp[idx];
+    const tArr = getTempSeries(H);
+    const tVal = tArr[idx];
     const tCol = tempColor(tVal);
+    const tLbl = activeTempMode === "exp" ? "无未来扩窗温度" : "综合温度(全史)";
     const srcTxt = H.wsrc[idx] === "p" ? "513060 PCF" : "PCF沿用重算";
+    const rdCoreArr = (H.rd_rate_core && H.rd_rate_core.length) ? H.rd_rate_core : H.rd_rate;
 
     const mainRd = document.getElementById("hc_main_rd");
     if (mainRd) {
       mainRd.innerHTML =
         `\uD83D\uDCC5 <b>${esc(D[idx])}</b> <span style="color:#64748b">(${srcTxt})</span> ` +
         `\uFF5C 点位: <b>${fmt(H.px[idx], 2)}</b> (<span style="color:${chgCls};font-weight:700">${fmtSign(chgVal, 2)}%</span>) ` +
-        `\uFF5C 综合温度: <b style="color:${tCol}">${fmt(tVal, 1)}&deg;</b> ` +
+        `\uFF5C ${tLbl}: <b style="color:${tCol}">${fmt(tVal, 1)}&deg;</b> ` +
         `\uFF5C <span class="hc-tag ${stInfo.cls}" style="padding:1px 7px;font-size:11px;">${stInfo.short}</span> ` +
         `\uFF5C MA60: ${fmt(H.ma60[idx], 1)} / MA200: ${fmt(H.ma200[idx], 1)}`;
     }
@@ -209,14 +227,14 @@
     if (subRd) {
       if (activeSubMode === "ps_pb") {
         subRd.innerHTML =
-          `\uD83D\uDCC5 <b>${esc(D[idx])}</b> \uFF5C PS-TTM(全样本): <b style="color:#0f766e">${fmt(H.ps[idx], 2)}x</b> ` +
+          `\uD83D\uDCC5 <b>${esc(D[idx])}</b> \uFF5C PS-TTM(截尾): <b style="color:#0f766e">${fmt(H.ps[idx], 2)}x</b> ` +
           `\uFF5C PB-LF(全样本): <b style="color:#7c3aed">${fmt(H.pb[idx], 2)}x</b> ` +
-          `\uFF5C 综合温度: <b style="color:${tCol}">${fmt(tVal, 1)}&deg;</b>`;
+          `\uFF5C ${tLbl}: <b style="color:${tCol}">${fmt(tVal, 1)}&deg;</b>`;
       } else if (activeSubMode === "pe_rd") {
         subRd.innerHTML =
           `\uD83D\uDCC5 <b>${esc(D[idx])}</b> \uFF5C PE-ex-RD: <b style="color:#0f766e">${fmt(H.pe_ex_rd[idx], 1)}x</b> (EP ${fmt(H.ep_ex_rd[idx], 2)}%) ` +
           `\uFF5C 剔负PE: <b style="color:#1d4ed8">${fmt(H.pe_pos[idx], 1)}x</b> ` +
-          `\uFF5C 行业研发率: <b style="color:#0284c7">${fmt(H.rd_rate[idx], 1)}%</b> ` +
+          `\uFF5C 核心研发率: <b style="color:#0284c7">${fmt(rdCoreArr[idx], 1)}%</b>(全口径 ${fmt(H.rd_rate[idx], 1)}%) ` +
           `\uFF5C 亏损权重: <b style="color:#dc2626">${fmt(H.loss_w[idx], 1)}%</b>`;
       } else if (activeSubMode === "erp_us10y") {
         subRd.innerHTML =
@@ -326,12 +344,13 @@
       ctx.restore();
     }
 
-    // 温度曲线轻面积填充
+    // 温度曲线轻面积填充（支持全历史标尺 / 实盘无未来函数双视角）
+    const tempSeries = getTempSeries(H);
     ctx.save();
     ctx.beginPath();
     let fx = null, lx = null;
     for (let i = i0; i < N; i++) {
-      const v = H.temp[i];
+      const v = tempSeries[i];
       if (v == null || !isFinite(v)) continue;
       const x = xOf(i), y = yTemp(v);
       if (fx === null) { fx = x; ctx.moveTo(x, padT + plotH); ctx.lineTo(x, y); }
@@ -350,7 +369,7 @@
       strokeLine(ctx, H.ma200, i0, N, xOf, yPx, "#7c3aed", 1.25, [4, 3]);
       strokeLine(ctx, H.ma60, i0, N, xOf, yPx, "#0284c7", 1.25, null);
     }
-    strokeLine(ctx, H.temp, i0, N, xOf, yTemp, "#ea580c", 1.8, null);
+    strokeLine(ctx, tempSeries, i0, N, xOf, yTemp, "#ea580c", 1.8, null);
     strokeLine(ctx, H.px, i0, N, xOf, yPx, "#0f172a", 2.0, null);
 
     // X轴日期
@@ -370,8 +389,8 @@
       if (H.px[hoverIdx] != null) {
         ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(hx, yPx(H.px[hoverIdx]), 3.8, 0, Math.PI * 2); ctx.fill();
       }
-      if (H.temp[hoverIdx] != null) {
-        ctx.fillStyle = "#ea580c"; ctx.beginPath(); ctx.arc(hx, yTemp(H.temp[hoverIdx]), 3.8, 0, Math.PI * 2); ctx.fill();
+      if (tempSeries[hoverIdx] != null) {
+        ctx.fillStyle = "#ea580c"; ctx.beginPath(); ctx.arc(hx, yTemp(tempSeries[hoverIdx]), 3.8, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -391,7 +410,7 @@
       leg.innerHTML =
         `<span><i style="background:#0f766e"></i>PE-ex-RD 研发还原(左轴,封顶100x)</span>` +
         `<span><i style="background:#1d4ed8"></i>剔负PE(左轴虚线,封顶100x)</span>` +
-        `<span><i style="background:#0284c7"></i>行业研发费用率%(右轴)</span>` +
+        `<span><i style="background:#0284c7"></i>核心研发费用率%(剔分销,右轴)</span>` +
         `<span><i style="background:#dc2626"></i>亏损股权重%(右轴面积)</span>`;
     } else if (activeSubMode === "erp_us10y") {
       leg.innerHTML =
@@ -472,8 +491,9 @@
       let [p2Min, p2Max] = minMax(pePosClip);
       const lMin = Math.max(0, Math.min(p1Min, p2Min, 8) * 0.9);
       const lMax = Math.min(105, Math.max(p1Max, p2Max, 35) * 1.06);
+      const rdPlotArr = (H.rd_rate_core && H.rd_rate_core.length) ? H.rd_rate_core : H.rd_rate;
       let [, lwMax] = minMax(H.loss_w);
-      let [, rdMax] = minMax(H.rd_rate);
+      let [, rdMax] = minMax(rdPlotArr);
       const rMin = 0, rMax = Math.max(25, Math.ceil(Math.max(lwMax, rdMax) / 10) * 10 + 5);
       const yL = v => padT + (1 - (v - lMin) / (lMax - lMin)) * plotH;
       const yR = v => padT + (1 - (v - rMin) / (rMax - rMin)) * plotH;
@@ -505,7 +525,7 @@
       }
       ctx.restore();
       strokeLine(ctx, H.loss_w, i0, N, xOf, yR, "#dc2626", 1.25, null);
-      strokeLine(ctx, H.rd_rate, i0, N, xOf, yR, "#0284c7", 1.5, null);
+      strokeLine(ctx, rdPlotArr, i0, N, xOf, yR, "#0284c7", 1.5, null);
       strokeLine(ctx, pePosClip, i0, N, xOf, yL, "#1d4ed8", 1.35, [4, 3]);
       strokeLine(ctx, peRdClip, i0, N, xOf, yL, "#0f766e", 2.0, null);
     } else if (activeSubMode === "erp_us10y") {
@@ -765,9 +785,9 @@
       </div>
       <div class="hc-kpi tint-rd">
         <div>
-          <div class="hc-kpi-top"><span class="hc-kpi-name">\uD83E\uDDEC 行业研发费用率</span><span class="hc-kpi-wt" style="background:#ccfbf1;color:#0f766e;">创新药体检</span></div>
-          <div class="hc-kpi-val" style="color:#0f766e">${fmt(mt.rd_to_rev_pct, 2)}%</div>
-          <div class="hc-kpi-sub">加权平均研发率 <b>${fmt(mt.rd_to_rev_w_pct, 2)}%</b><br>披露覆盖 <b>${esc(m.rd_disclosed_cnt || 0)}只</b>（权重 ${fmt(m.rd_disclosed_w_pct, 1)}%）</div>
+          <div class="hc-kpi-top"><span class="hc-kpi-name">\uD83E\uDDEC 核心研发费用率</span><span class="hc-kpi-wt" style="background:#ccfbf1;color:#0f766e;">创新药体检</span></div>
+          <div class="hc-kpi-val" style="color:#0f766e">${fmt(mt.rd_to_rev_core_pct != null ? mt.rd_to_rev_core_pct : mt.rd_to_rev_pct, 2)}%</div>
+          <div class="hc-kpi-sub">全口径(含分销) <b>${fmt(mt.rd_to_rev_pct, 2)}%</b><br>披露覆盖 <b>${esc(m.rd_disclosed_cnt || 0)}只</b>（权重 ${fmt(m.rd_disclosed_w_pct, 1)}%）</div>
         </div>
       </div>
       <div class="hc-kpi ${lossCardCls}">
@@ -794,7 +814,7 @@
           <div class="hc-node-lbl">${esc(nd.label)}</div>
           <div class="hc-node-dt">${esc(nd.d)} \uFF5C 点位 ${fmt(nd.px, 1)}</div>
           <div class="hc-node-temp" style="color:${col}">${fmt(nd.temp, 1)}&deg; <span style="font-size:11px;font-weight:700">${esc(nd.tier)}</span></div>
-          <div class="hc-node-meta">PS ${fmt(nd.ps, 2)} / PB ${fmt(nd.pb, 2)} / PE-ex-RD ${fmt(nd.pe_ex_rd, 1)}<br>剔负PE ${fmt(nd.pe_pos, 1)} / 离岸ERP ${fmtSign(nd.erp, 2)}% / 研发率 ${fmt(nd.rd_rate, 1)}%</div>
+          <div class="hc-node-meta">PS ${fmt(nd.ps, 2)} / PB ${fmt(nd.pb, 2)} / PE-ex-RD ${fmt(nd.pe_ex_rd, 1)}<br>剔负PE ${fmt(nd.pe_pos, 1)} / 离岸ERP ${fmtSign(nd.erp, 2)}% / 核心研发 ${fmt(nd.rd_rate_core != null ? nd.rd_rate_core : nd.rd_rate, 1)}%</div>
         </div>
       `;
     }).join("");
@@ -814,7 +834,7 @@
             </div>
             <div class="hc-sub">
               最新数据日：<b>${esc(m.data_date || "-")}</b> \uFF5C 推送时间：<b>${esc(m.pushed_at_bjt || m.generated_at_bjt || "-")}</b> BJT \uFF5C 全历史：<b>${esc(m.total_trading_days || "-")}</b> 港股交易日 \uFF5C 权重覆盖：PS ${fmt(m.valid_w_ps_pct, 1)}% / PB ${fmt(m.valid_w_pb_pct, 1)}% / EP_ex_RD ${fmt(m.valid_w_ep_pct, 1)}%<br>
-              四维权重口径：PS 35% + PB 25% + PE-ex-RD 25% + 离岸ERP 15%（${esc(m.model_spec || "")}）
+              四维权重口径：${esc(m.model_spec || "PS(35%, Rev/MV<=3) + PB(25%) + PE-ex-RD(25%, 0.85税盾/EP截尾±25%) + 离岸ERP(15%, EP_ex_RD - US10Y)")}
             </div>
           </div>
         </div>
@@ -885,6 +905,10 @@
         <div class="hc-card-h">
           <span>\uD83D\uDCC8 恒生医疗保健点位 vs 四维综合温度（双轴交互 · 悬停/手指滑动查任意历史日）</span>
           <div class="hc-btn-grp">
+            <div class="hc-seg" role="group" aria-label="温度视角切换">
+              <button type="button" class="hc-btn temp ${activeTempMode === "full" ? "active" : ""}" data-hctemp="full">全历史标尺</button>
+              <button type="button" class="hc-btn temp ${activeTempMode === "exp" ? "active" : ""}" data-hctemp="exp">实盘无未来函数</button>
+            </div>
             <button type="button" class="hc-btn ${showMaOnMain ? "active" : ""}" id="hc_toggle_ma">均线 MA60/200</button>
             <button type="button" class="hc-btn rng ${activeDaysLimit === 252 ? "active" : ""}" data-hcdays="252">1年</button>
             <button type="button" class="hc-btn rng ${activeDaysLimit === 756 ? "active" : ""}" data-hcdays="756">3年</button>
@@ -893,7 +917,7 @@
         </div>
         <div class="hc-legend">
           <span><i style="background:#0f172a"></i>恒生医疗点位(左轴)</span>
-          <span><i style="background:#ea580c"></i>综合温度 0&deg;–100&deg;(右轴)</span>
+          <span><i style="background:#ea580c"></i><span id="hc_temp_leg_txt">${activeTempMode === "exp" ? "无未来扩窗温度" : "综合温度(全史标尺)"} 0&deg;–100&deg;(右轴)</span></span>
           <span><i style="background:#0284c7"></i>MA60</span>
           <span><i style="background:#7c3aed"></i>MA200(虚线)</span>
           <span><i style="background:#22c55e"></i>0&deg;–20&deg;极度低估带</span>
@@ -965,7 +989,7 @@
       </div>
 
       <div class="hc-foot">
-        <b>\uD83D\uDD0D 审计口径透明回执：</b>个股财报与市值统一港币 HKD 核算（上游已折算，零二次汇率误差）；成分股权重严格对齐 513060 恒生医疗 ETF PCF 实物申赎清单（缺失日按最新快照沿用重算）。四维综合温度严格采用 PS-TTM(35%) + PB-LF(25%) + PE-ex-RD(25%，底层连续分位 100%-Pct(EP_ex_RD)) + 离岸ERP(15%，EP_ex_RD - 10Y美债)，无研发披露按 0 处理不剔除样本，并独立监控剔负 PE、研发费用率、亏损股权重占比与 513060 场内溢折价/份额变动。
+        <b>\uD83D\uDD0D 审计口径透明回执：</b>个股财报与市值统一港币 HKD 核算（上游已折算，零二次汇率误差）；成分股权重严格对齐 513060 恒生医疗 ETF PCF 实物申赎清单（休市沿用日自动按总股本变动除权校正拆合股）。四维综合温度采用 PS-TTM(35%，单股 Rev/MV&le;3.0 防分销股劫持) + PB-LF(25%，缺归母权益按历史比例系数兜底) + PE-ex-RD(25%，盈利股研发加回乘 0.85 税盾、单股 EP 截尾 &plusmn;25%) + 离岸ERP(15%，EP_ex_RD - 10Y美债)；趋势罗盘 MA60/MA200 引入 &plusmn;1.5% 滞回容差带防横跳；监控区主展示剔除医药分销后的核心创新/制造研发率（辅展示全口径对照）。
       </div>
     `;
 
@@ -973,6 +997,21 @@
     renderConstituentRows(data);
 
     // 绑定控件事件
+    root.querySelectorAll(".hc-btn[data-hctemp]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTempMode = btn.getAttribute("data-hctemp") || "full";
+        root.querySelectorAll(".hc-btn[data-hctemp]").forEach(b => b.classList.toggle("active", b === btn));
+        const legTxt = document.getElementById("hc_temp_leg_txt");
+        if (legTxt) {
+          legTxt.innerHTML = (activeTempMode === "exp" ? "无未来扩窗温度" : "综合温度(全史标尺)") + " 0&deg;–100&deg;(右轴)";
+        }
+        drawMainChart(H);
+        const curIdx = (hoverIdx !== null && hoverIdx >= getRangeStart(H) && hoverIdx < (H.d || []).length)
+          ? hoverIdx : ((H.d || []).length - 1);
+        updateReadouts(H, curIdx);
+      });
+    });
+
     const btnMa = document.getElementById("hc_toggle_ma");
     if (btnMa) {
       btnMa.addEventListener("click", () => {
